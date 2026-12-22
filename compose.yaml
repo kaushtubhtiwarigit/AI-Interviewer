@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: elevatebox
+      POSTGRES_USER: elevatebox
+      POSTGRES_PASSWORD: local-development-only
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elevatebox"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ELEVATEBOX_MODE: development
+      DEV_PROVIDERS: ${DEV_PROVIDERS:-1}
+      DATABASE_URL: postgresql+psycopg://elevatebox:local-development-only@postgres/elevatebox
+      REDIS_URL: ${REDIS_URL:-}
+      MAX_ACTIVE_INTERVIEWS: ${MAX_ACTIVE_INTERVIEWS:-3}
+      FRONTEND_URL: http://localhost:${FRONTEND_PORT:-3000}
+      BACKEND_URL: http://localhost:8000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      GNANI_API_KEY: ${GNANI_API_KEY:-}
+      GNANI_STT_API_KEY: ${GNANI_STT_API_KEY:-}
+      GNANI_TTS_API_KEY: ${GNANI_TTS_API_KEY:-}
+      GNANI_TTS_VOICE: ${GNANI_TTS_VOICE:-Shivani}
+      GNANI_LANGUAGE: ${GNANI_LANGUAGE:-en-IN}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: http://localhost:8000/auth/callback
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      COMPANY_NAME: ${COMPANY_NAME:-elevateBox hiring team}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      EMAIL_FROM: ${EMAIL_FROM:-elevateBox <onboarding@resend.dev>}
+      RECRUITER_MEMBERSHIPS: ${RECRUITER_MEMBERSHIPS:-}
+      ORGANISATIONS: ${ORGANISATIONS:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
+volumes:
+  postgres-data:

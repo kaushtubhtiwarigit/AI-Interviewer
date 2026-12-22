@@ -1,0 +1,18 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy backend:8000 {
+		flush_interval -1
+		stream_close_delay 30s
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
